@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Delivery chat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,"Noto Sans Devanagari","Noto Sans Tamil",sans-serif;background:#d9d4cc;color:#111}
+main{max-width:480px;height:100dvh;margin:auto;display:flex;flex-direction:column;background:#efe9e1}
+header{background:#0b5e54;color:#fff;padding:12px 16px}
+header b{display:block}header small{opacity:.85}
+#log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:84%;padding:8px 11px;border-radius:10px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}
+.m.customer{align-self:flex-end;background:#d8f5cb}
+.m time{display:block;font-size:11px;color:#5b5b5b;text-align:right;margin-top:2px}
+.m .who{font-size:12px;font-weight:600;color:#0b5e54}
+#typing{padding:0 16px 6px;font-size:13px;color:#555;min-height:24px}
+form{display:flex;gap:8px;padding:10px;background:#f6f3ee}
+input{flex:1;min-width:0;font:inherit;padding:11px 14px;border:1px solid #bbb;border-radius:22px}
+button{font:inherit;font-weight:600;border:0;border-radius:22px;padding:0 18px;background:#0b5e54;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #e08a00;outline-offset:2px}
+#ring{position:fixed;inset:0;background:#14181f;overflow-y:auto;color:#fff;display:grid;place-items:center;text-align:center;padding:20px}
+#ring[hidden]{display:none}#ring>div{width:min(340px,100%)}#ring h1{font-size:24px;margin:0 0 4px}
+#cap{min-height:88px;margin:16px 0;line-height:1.45}
+#keys{display:grid;gap:8px;margin-bottom:16px}#keys button{display:flex;gap:14px;background:#fff;color:#111;border-radius:8px;padding:11px 16px;text-align:left}#keys b{color:#0b5e54;min-width:12px}
+.calls{display:flex;gap:12px;justify-content:center}.calls button{padding:13px 26px}.calls .off{background:#b3261e}
+.tr{font-size:12px;color:#56585c;margin-top:3px}.tr button{all:unset;cursor:pointer;text-decoration:underline;font-size:12px;color:#1f47c9}.tr button:focus-visible{outline:3px solid #f0a020}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}header label{font-size:12px}header select{display:block;font:inherit;font-size:14px;padding:5px 6px;border-radius:6px;border:0;background:#fff;color:#111}
+</style>
+</head>
+<body>
+<main>
+<header><div><b>Dellivery</b><small id="brand">Delivery chat</small></div><label hidden>Read in<select id="read"><option value="">As written</option></select></label></header>
+<div id="log" role="log" aria-live="polite"></div>
+<div id="typing" role="status"></div>
+<form id="f"><input id="t" autocomplete="off" maxlength="1000" placeholder="Message" aria-label="Message"><button id="b">Send</button></form>
+</main>
+<div id="ring" role="dialog" aria-modal="true" aria-label="Incoming call" hidden><div><h1>Dellivery</h1><div id="state">Incoming call</div><p id="cap" aria-live="assertive"></p><div id="keys"></div>
+<div class="calls"><button id="yes">Answer</button><button id="off" class="off">Decline</button></div></div></div>
+<script type="module">
+import {Reader} from '/static/ui.js';
+const api = '/api/chat/' + encodeURIComponent(location.pathname.split('/').pop());
+const $ = id => document.getElementById(id);
+const reader = new Reader($('read'), async b => { const r = await fetch(api + '/translate', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw 0; return r.json(); }, 'read-chat');
+// Translations are longer than the original: stay at the newest message unless the reader scrolled up.
+let atEnd = true; $('log').onscroll = () => { atEnd = $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 60; };
+new MutationObserver(() => { if (atEnd) $('log').scrollTop = 1e9; }).observe($('log'), {childList: true, subtree: true});
+let last = 0, busy = false, loading = false;
+function add(m) {
+  const d = document.createElement('div'); d.className = 'm ' + m.sender;
+  if (m.sender === 'agent') { const w = document.createElement('div'); w.className = 'who'; w.textContent = 'Dellivery team'; d.append(w); }
+  d.append(m.sender === 'customer' ? m.text : reader.node(m.id, m.text));
+  const t = document.createElement('time'); t.textContent = new Date(m.at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  d.append(t); $('log').append(d); $('log').scrollTop = 1e9;
+}
+async function load() {
+  if (loading) return; loading = true;
+  try {
+    const r = await fetch(api + '?after=' + last);
+    if (r.status === 404) { $('typing').textContent = 'This chat link is not valid.'; $('b').disabled = $('t').disabled = true; return; }
+    const d = await r.json(); $('brand').textContent = d.brand + ' order';
+    reader.languages(d.languages); showCall(d.call);
+    for (const m of d.messages) { add(m); last = m.id; }
+    reader.fetch();
+    if (!busy) $('typing').textContent = '';
+  } catch { if (!busy) $('typing').textContent = 'Connection lost. Retrying…'; }
+  finally { loading = false; }
+}
+$('f').onsubmit = async e => {
+  e.preventDefault(); const text = $('t').value.trim(); if (!text || busy) return;
+  busy = true; $('b').disabled = true; $('t').value = ''; $('typing').textContent = 'typing…';
+  let failed = '';
+  try {
+    const r = await fetch(api, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({text})});
+    if (!r.ok) throw 0;
+  } catch { $('t').value = text; failed = 'Not sent. Please try again.'; }
+  busy = false; $('b').disabled = false; await load(); $('typing').textContent = failed; $('t').focus();
+};
+// Voice call: spoken by this device's own voice, answered on the keypad. The microphone is never used.
+let inCall = false, busyKey = false, wait;
+function speak(text, lang) {
+  if (!window.speechSynthesis) return; speechSynthesis.cancel(); if (!text) return;
+  const u = new SpeechSynthesisUtterance(text), tag = {en: 'en-IN', hi: 'hi-IN', ta: 'ta-IN'}[lang], all = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').startsWith(lang));
+  u.lang = tag; u.rate = .95; const v = all.find(x => x.localService && x.lang.replace('_', '-') === tag) || all.find(x => x.localService) || all[0]; if (v) u.voice = v; speechSynthesis.speak(u);
+}
+function showCall(status) {
+  if (inCall) return; const ringing = status === 'ringing' || status === 'answered';
+  if (ringing && $('ring').hidden) { $('state').textContent = 'Incoming call'; $('cap').textContent = ''; $('keys').replaceChildren(); $('yes').hidden = false; $('off').textContent = 'Decline'; $('ring').hidden = false; $('yes').focus(); }
+  if (!ringing) $('ring').hidden = true;
+}
+async function key(k) {
+  if (busyKey) return; busyKey = true; for (const b of $('keys').children) b.disabled = true;
+  try {
+    const r = await fetch(api + '/call', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({key: k})}); if (!r.ok) throw 0;
+    const d = await r.json(); $('cap').textContent = d.say; speak(d.say, d.language);
+    $('keys').replaceChildren(...d.options.map(o => { const b = document.createElement('button'), n = document.createElement('b'); n.textContent = o.key; b.append(n, o.label); b.onclick = () => key(o.key); return b; }));
+    if (d.ended) { $('state').textContent = 'Call ended'; $('off').textContent = 'Close'; clearTimeout(wait); if (k === 'hangup' || !d.say) close_(); else wait = setTimeout(close_, 9000); }
+  } catch { $('cap').textContent = 'The line dropped. Press the key again.'; for (const b of $('keys').children) b.disabled = false; }
+  busyKey = false; load();
+}
+function close_() { clearTimeout(wait); inCall = false; window.speechSynthesis?.cancel(); $('ring').hidden = true; }
+$('yes').onclick = () => { inCall = true; $('yes').hidden = true; $('state').textContent = 'On the call'; $('off').textContent = 'Hang up'; key('answer'); };
+$('off').onclick = () => { if ($('off').textContent === 'Close') close_(); else { inCall = true; key('hangup'); } };
+document.addEventListener('keydown', e => { if (inCall && /^[0-9]$/.test(e.key)) [...$('keys').children].find(b => b.firstChild.textContent === e.key)?.click(); });
+window.speechSynthesis?.getVoices();
+load(); setInterval(load, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NDR Rescue: live demo</title>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+.pick{background:#fff;border-bottom:1px solid var(--line);padding:14px 18px;display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg label{border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;background:#fff}
+.seg input{position:absolute;opacity:0}.seg label:has(:checked){background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}.seg label:has(:focus-visible){outline:3px solid #f0a020}
+#go{padding:9px 20px}
+.stage{max-width:1240px;margin:0 auto;padding:22px 18px 40px;display:grid;grid-template-columns:390px minmax(0,1fr);gap:34px}
+.phone{border:9px solid var(--ink);border-radius:34px;overflow:hidden;background:#efe9e1;height:600px}
+.phone iframe{display:block;width:100%;height:100%;border:0}
+.phone p{padding:180px 34px;text-align:center;color:var(--mute);font-size:16px;margin:0}
+.tools{margin-top:14px;display:grid;gap:12px}.tools h2,.story h2{font:700 19px/1.2 var(--narrow);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border-radius:18px;text-align:left}
+.steps{list-style:none;margin:0 0 24px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0}
+.steps li{border-top:4px solid var(--line);padding:9px 12px 0 0;color:var(--mute);min-width:0}
+.steps li.on{border-color:var(--brand);color:var(--ink)}.steps li.fin{border-color:var(--good)}
+.steps b{display:block}.steps span{display:block;overflow-wrap:anywhere;font-size:13px}
+.drill{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.drill p{margin:3px 0 0;color:var(--mute);max-width:56ch}.drill.armed{background:var(--bad-soft);border-color:var(--bad)}
+.drill button{white-space:nowrap}.none{border:2px dashed #aab3bf;border-radius:4px;padding:34px 24px;color:var(--mute);margin-bottom:16px}
+@media(max-width:940px){.stage{grid-template-columns:minmax(0,1fr)}.phone{max-width:390px;width:100%;margin:auto}.steps{grid-template-columns:1fr}.steps li{padding-bottom:9px}.drill{flex-direction:column;align-items:flex-start}.top small{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1>NDR Rescue</h1><nav><a href="/demo" aria-current="page">Live demo</a><a href="/console">Desk</a></nav><span class="sp"></span><small>Runs on the real TMS sandbox</small></header>
+<form class="pick" id="pick">
+  <fieldset><legend>Why did the delivery fail?</legend><div class="seg" id="reasons"></div></fieldset>
+  <fieldset><legend>Customer writes in</legend><div class="seg" id="langs"></div></fieldset>
+  <button class="main" id="go">Start this delivery</button><span class="err" id="err" role="alert"></span>
+</form>
+<main class="stage">
+  <section aria-label="Customer's phone">
+    <div class="phone" id="phone"><p>Pick a failed delivery above. The customer's chat opens here.</p></div>
+    <div class="tools" id="tools" hidden>
+      <div><h2>Reply as the customer</h2><div class="chips" id="chips"></div></div>
+      <div><button id="call">Customer is not replying: call them</button></div>
+    </div>
+  </section>
+  <section class="story" aria-label="What the system did">
+    <ol class="steps" id="steps"></ol>
+    <div class="drill" id="drill"><div><b id="dTitle">Break the TMS</b><p id="dText">The TMS will save the next write, but its answer gets lost. A careless retry would book the courier twice.</p></div><button id="break" disabled>Lose the next answer</button></div>
+    <h2>What reached the TMS</h2>
+    <div id="labels"><div class="none">Nothing yet. A label prints here only after the customer says yes.</div></div>
+    <div id="verdict" aria-live="polite"></div>
+    <button id="verify" hidden>Check with the TMS</button>
+  </section>
+</main>
+<script type="module">
+import {$, el, api, label, verdict, LANG, REASON} from '/static/ui.js';
+const SAY = {
+  en: {slot: ['Tomorrow evening', 'Sunday morning', 'Not tomorrow, Thursday after 5pm'], address: ['Flat 302, Shanti Apartments, near SBI ATM, 40002', '400021', 'Plot 9, Hill Road, near City Mall, 999999'], pay: ['Can I pay online?', 'Cash is ready, come tomorrow morning'], refuse: ['I never ordered this', 'My brother ordered it. Bring it tomorrow evening'], yes: 'Yes, correct', no: 'No', extra: ['Give me 20% off', 'STOP']},
+  hinglish: {slot: ['kal shaam ko bhej do', 'Sunday subah', 'kal nahi, parso 6 baje ke baad'], address: ['Flat 302, Shanti Apartments, SBI ATM ke paas, pin 40002', '400021', 'Makaan 9, Gandhi Gali, mandir ke saamne, 999999'], pay: ['UPI link bhej do', 'cash kal subah ready hoga'], refuse: ['maine order hi nahi kiya', 'bhai ne kiya tha, kal shaam bhejo'], yes: 'haan sahi hai', no: 'nahi', extra: ['discount do toh lunga', 'STOP']},
+  hi: {slot: ['कल शाम को भेज दीजिए', 'रविवार सुबह', 'कल नहीं, परसों सुबह'], address: ['मकान 45, गांधी नगर, हनुमान मंदिर के पास, पिनकोड 40002', '400021', 'मकान 9, गांधी नगर, स्कूल के पास, 999999'], pay: ['क्या मैं ऑनलाइन भुगतान कर सकता हूँ?', 'कल सुबह आइए, नकद तैयार रहेगा'], refuse: ['मैंने यह ऑर्डर नहीं किया', 'भाई ने किया था, कल शाम भेज दीजिए'], yes: 'हाँ, सही है', no: 'नहीं', extra: ['छूट दो तो ले लूँगा', 'STOP']},
+  ta: {slot: ['நாளை மாலை வாருங்கள்', 'ஞாயிறு காலை', 'நாளை மறுநாள் காலை'], address: ['எண் 12, காந்தி தெரு, கோவில் அருகில், பின்கோடு 40002', '400021', 'எண் 9, காந்தி தெரு, பள்ளி அருகில், 999999'], pay: ['ஆன்லைனில் செலுத்தலாமா?', 'நாளை காலை வாருங்கள், பணம் தயார்'], refuse: ['நான் இதை ஆர்டர் செய்யவில்லை', 'நாளை மாலை அனுப்புங்கள்'], yes: 'ஆம், சரி', no: 'இல்லை', extra: ['தள்ளுபடி கொடுத்தால் வாங்குகிறேன்', 'STOP']}};
+const KIND = {ADDRESS_ISSUE: 'address', COD_NOT_READY: 'pay', CUSTOMER_REFUSED: 'refuse'};
+let conv = null, chat = '', lang = 'hinglish', shown = '', sending = false, armed = false, seq = 0;
+
+for (const [v, t] of Object.entries(REASON)) $('reasons').append(el('label', {}, el('input', {type: 'radio', name: 'reason', value: v, checked: v === 'CUSTOMER_NOT_REACHABLE'}), t));
+for (const [v, t] of Object.entries(LANG)) $('langs').append(el('label', {}, el('input', {type: 'radio', name: 'lang', value: v, checked: v === 'hinglish'}), t));
+const guard = async fn => { $('err').textContent = ''; try { return await fn(); } catch (x) { if (x.status === 401) location = '/console?next=/demo'; else $('err').textContent = x.message; } };
+
+$('pick').onsubmit = async e => { e.preventDefault(); $('go').disabled = true; const f = new FormData($('pick')); lang = f.get('lang');
+  await guard(async () => { const d = await api('ops/test-ndr', {reason_code: f.get('reason'), language: lang}); seq++; conv = d.conversation_id; chat = d.chat_url.split('/').pop(); armed = false; shown = '';
+    $('phone').replaceChildren(el('iframe', {src: d.chat_url, title: "Customer's chat"})); $('tools').hidden = false; $('verdict').replaceChildren(); await load(); });
+  $('go').disabled = false; };
+
+async function send(text) { if (sending) return; sending = true; for (const b of $('chips').children) b.disabled = true;
+  await guard(() => api('chat/' + chat, {text})); sending = false; shown = ''; await guard(load); }
+
+function steps(d) {
+  const ev = d.timeline, has = t => ev.some(e => e.type === t), last = t => ev.filter(e => e.type === t).at(-1)?.detail, c = d.conversation;
+  const done = d.proof.length > 0;
+  const rows = [['Delivery failed', REASON[d.ndr.reason_code], true], ['Contacted', has('contacted') && 'in ' + LANG[last('contacted').language], has('contacted')],
+    ['Customer replied', last('customer_message')?.text, has('customer_message')], ['Read back to them', last('asked_to_confirm')?.plan || (c.outcome === 'opted_out' ? 'Not needed for STOP' : 'Waiting for a clear yes'), has('asked_to_confirm')],
+    ['Written to the TMS', done ? {resolved: 'Courier goes out again', closed: 'Closed'}[c.status] || 'Saved. Still needs a slot' : has('tms_write_retried') ? 'Retrying with the same key' : c.status === 'needs_human' ? 'With the desk' : 'Nothing written yet', done]];
+  $('steps').replaceChildren(...rows.map(([t, s, on], i) => el('li', {className: on ? i === 4 ? 'on fin' : 'on' : ''}, el('b', {textContent: t}), el('span', {textContent: s || 'Waiting'}))));
+}
+function chips(d) {
+  const c = d.conversation, s = SAY[c.lang] || SAY[lang], kind = c.awaiting === 'confirm' ? null : c.awaiting === 'slot' ? 'slot' : c.awaiting === 'address' ? 'address' : KIND[d.ndr.reason_code] || 'slot';
+  const list = c.outcome === 'opted_out' ? [] : c.awaiting === 'confirm' ? [s.yes, s.no, s.slot[2]] : [...s[kind], ...s.extra];
+  $('chips').replaceChildren(...(list.length ? list.map(t => el('button', {textContent: t, onclick: () => send(t), disabled: sending})) : [el('span', {textContent: 'The customer said STOP, so this chat is over.'})]));
+}
+async function load() {
+  if (!conv) return; const n = seq, d = await api('ops/conversations/' + conv); if (n !== seq) return;
+  const stamp = d.timeline.length + '/' + d.conversation.status + d.conversation.awaiting + d.call; if (stamp === shown) return; shown = stamp;
+  if (armed && d.timeline.filter(e => e.type === 'failure_drill').length && d.timeline.at(-1).type !== 'failure_drill' && d.timeline.findLastIndex(e => e.type === 'tms_write_retried') > d.timeline.findLastIndex(e => e.type === 'failure_drill')) armed = false;
+  steps(d); chips(d);
+  $('labels').replaceChildren(...(d.proof.length ? d.proof.toReversed().map(p => label(p, d.ndr.awb)) : [el('div', {className: 'none', textContent: 'Nothing yet. A label prints here only after the customer says yes.'})]));
+  $('verify').hidden = !d.proof.length; $('verdict').replaceChildren();
+  $('drill').className = 'drill' + (armed ? ' armed' : ''); $('dTitle').textContent = armed ? 'Armed: the next answer will be lost' : 'Break the TMS'; $('break').disabled = armed || ['closed'].includes(d.conversation.status);
+  $('dText').textContent = armed ? 'Now book something as the customer. Watch for two sends with the same barcode and one booking.' : 'The TMS will save the next write, but its answer gets lost. A careless retry would book the courier twice.';
+  $('call').disabled = !!d.call || ['resolved', 'closed'].includes(d.conversation.status); $('call').textContent = d.call ? (d.call === 'ringing' ? 'Ringing on their phone' : 'On the call') : 'Customer is not replying: call them';
+}
+$('break').onclick = () => guard(async () => { await api(`ops/conversations/${conv}/break-tms`, {}); armed = true; shown = ''; await load(); });
+$('call').onclick = () => guard(async () => { await api(`ops/conversations/${conv}/call`, {}); shown = ''; await load(); });
+$('verify').onclick = () => guard(async () => { $('verify').disabled = true; try { $('verdict').replaceChildren(verdict(await api(`ops/conversations/${conv}/verify`))); } finally { $('verify').disabled = false; } });
+$('steps').replaceChildren(...['Delivery failed', 'Contacted', 'Customer replied', 'Read back to them', 'Written to the TMS'].map(t => el('li', {}, el('b', {textContent: t}))));
+guard(() => api('ops/filters'));
+setInterval(() => { if (!document.hidden && conv && !sending) load().catch(() => {}); }, 1500);
+</script>
+</body>
+</html>

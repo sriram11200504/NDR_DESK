@@ -1,0 +1,28 @@
+/* Shared look: parcel-label paper, ink, and one cobalt accent. Used by the demo and the desk. */
+:root{--ink:#14181f;--mute:#566070;--line:#d5dae1;--bg:#e9ecf0;--card:#fff;--brand:#1f47c9;--brand-soft:#e4eafc;--good:#0d6b45;--good-soft:#dff3e8;--warn:#8f4700;--warn-soft:#fdeedd;--bad:#b3261e;--bad-soft:#fbe6e4;--sel:#eef2fe;--narrow:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:14px/1.45 system-ui,"Noto Sans Devanagari","Noto Sans Tamil",sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--mute)}button.main{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+input,select{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 9px}
+:focus-visible{outline:3px solid #f0a020;outline-offset:1px}
+.err{color:var(--bad)}
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--ink);color:#fff}
+.top h1{font:700 19px/1 var(--narrow);margin:0}.top .sp{flex:1}.top small{color:#b6bfcc}
+.top nav{display:flex;gap:4px}.top nav a{color:#cfd6e0;text-decoration:none;padding:6px 12px;border-radius:6px}.top nav a[aria-current]{background:#fff;color:var(--ink);font-weight:600}
+.top button,.top select{color:var(--ink)}
+/* The label */
+.label{background:#fff;border:2px solid var(--ink);border-radius:4px;margin:0 0 16px;overflow:hidden}
+.label>*{padding:10px 14px;border-bottom:1px solid var(--ink)}.label>:last-child{border-bottom:0}
+.label .big{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.label .big b{font:700 27px/1.05 var(--narrow)}.label .big span{font:600 13px/1.2 var(--narrow);color:var(--mute);text-align:right;white-space:nowrap}
+.label dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px}.label dt{color:var(--mute)}.label dd{margin:0;overflow-wrap:anywhere}
+.tries{list-style:none;margin:0;display:grid;gap:5px}.tries li{display:flex;gap:10px;align-items:center}
+.tries svg{height:18px;width:92px;flex:none}.tries .lost{color:var(--bad)}.tries .ok{color:var(--good);font-weight:600}
+.code svg{display:block;width:100%;height:48px}.code code{display:block;font-size:11px;margin-top:5px;overflow-wrap:anywhere;color:var(--mute)}
+.verdict{font-weight:600;border-radius:6px;padding:10px 14px;margin:0 0 16px}.verdict.good{background:var(--good-soft);color:var(--good)}.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+/* Translated messages */
+.tr{font-size:12px;color:#56585c;margin-top:3px}.tr button{all:unset;cursor:pointer;text-decoration:underline;font-size:12px;color:#1f47c9}.tr button:focus-visible{outline:3px solid #f0a020}
+.said{white-space:pre-wrap}.read{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
