@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/static/ui.css">
 <style>
 #login{max-width:320px;margin:16vh auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:26px;display:grid;gap:12px}
-#login h1{margin:0;font-size:20px}#login label{display:grid;gap:4px;font-weight:600}
+#login h1{margin:0;font-size:20px}#login label{display:grid;gap:4px;font-weight:600}#login .hint{color:var(--mute);margin:0;font-size:13px;line-height:1.4}
 #app{height:100dvh;display:flex;flex-direction:column}
 .stats{display:grid;grid-template-columns:repeat(6,1fr);background:#fff;border-bottom:1px solid var(--line)}
 .stat{padding:10px 16px;border-right:1px solid var(--line)}
@@ -52,6 +52,7 @@ dialog form{display:grid;gap:12px}dialog label{display:grid;gap:4px;font-weight:
   <label>Username<input id="user" autocomplete="username" required></label>
   <label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
   <button class="main">Sign in</button><div class="err" id="loginErr" role="alert"></div>
+  <p class="hint">Demo login credentials are provided in the submission notes.</p>
 </form>
 <div id="app" hidden>
   <div class="top"><h1>NDR Rescue</h1><nav><a href="/demo">Live demo</a><a href="/console" aria-current="page">Desk</a></nav><small id="feed"></small><span class="sp"></span>

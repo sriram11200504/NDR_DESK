@@ -6,6 +6,8 @@
 
 [Discovery note](docs/discovery.md) · [Architecture](ARCHITECTURE.md)
 
+> **Demo login:** Demo login credentials are provided in the submission notes.
+
 **Contents:** [The problem](#the-problem) · [How it works](#how-it-works) · [Features](#features) · [What makes it different](#what-makes-it-different) · [Run it](#run-it) · [Five-minute demo](#five-minute-demo) · [Safety rules](#safety-rules) · [Results](#results) · [Project map](#project-map) · [Deploy](#deploy) · [Known limits](#known-limits)
 
 ## The problem
@@ -212,7 +214,7 @@ Active only when `EVAL_HOOKS_ENABLED=true`.
 ## Deploy
 Use the `Dockerfile` on any always-on host with a **persistent volume** mounted at `/data`. Run **one** instance only, because the rate limiter and conversation locks live in memory. Add the settings from `.env.example`, and keep `EVAL_HOOKS_ENABLED=true` for grading. The health check is `/healthz`.
 
-**Test login:** username `ops`, password from the host's `OPS_PASSWORD`. Share it on the submission form, not here.
+**Test login:** Demo login credentials are provided in the submission notes (configured via `OPS_USER` and `OPS_PASSWORD` on the host).
 
 ## Known limits
 - Customers open the chat from a link. Nothing is sent to a real phone or WhatsApp yet.
